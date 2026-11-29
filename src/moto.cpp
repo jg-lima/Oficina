@@ -15,7 +15,7 @@ std::string Moto::tipo() const {
 }
 
 std::string Moto::servicos() const {
-    return "corrente, pastilhas e oleo";
+    return "corrente, pastilhas e oleo de motor " + std::to_string(cilindradas_) + "cc";
 }
 
 int Moto::custoRevisao() const {

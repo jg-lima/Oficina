@@ -13,7 +13,7 @@ base com o conteúdo de cada derivada.
 
 Alguns veículos, além de serem veículos, cumprem um contrato a mais: podem ser ligados no
 carregador da oficina. Esse contrato é a interface `Recarregavel`, cumprida pelo carro elétrico.
-Os veículos aguardam atendimento numa `FilaDeServico`, feita com um `std::vector`, mas que só
+Os veículos aguardam atendimento numa `FilaDeServico`, feita com um `std::deque`, mas que só
 deixa entrar pelo fim (`+=`) e sair pela frente (`atenderProximo`) — ninguém fura a fila nem tira um carro do meio dela.
 
 ## Como compilar e rodar
@@ -36,7 +36,7 @@ make limpa      # apaga a pasta build/
 | `CarroCombustao` | Revisão com troca de óleo, filtro e velas | pública de `Veiculo`, `final` |
 | `CarroEletrico` | Revisão da bateria; cumpre o contrato de recarga | pública de `Veiculo` **e** de `Recarregavel` (múltipla), `final` |
 | `Moto` | Revisão de corrente, pastilhas e óleo | pública de `Veiculo`, `final` |
-| `FilaDeServico` | Fila de atendimento: entra pelo fim com `+=`, sai pela frente com `atenderProximo` | **privada** de `std::vector<std::unique_ptr<Veiculo>>` |
+| `FilaDeServico` | Fila de atendimento: entra pelo fim com `+=`, sai pela frente com `atenderProximo` | **privada** de `std::deque<std::unique_ptr<Veiculo>>` |
 
 O cabeçalho `include/oficina/contrato.hpp` prova essas formas com `static_assert`: se alguma
 for quebrada, o projeto não compila.
@@ -47,13 +47,13 @@ for quebrada, o projeto não compila.
 === 1. o acervo polimorfico ===
   Placa: ABC1D23 | Tipo: carro a combustao | Servicos: troca de 4L de oleo, filtro e velas | Custo: 310
   Placa: ELE2E45 | Tipo: carro eletrico | Servicos: bateria de 60kWh, recarga em 163 min | Custo: 380
-  Placa: MOT3O67 | Tipo: moto | Servicos: corrente, pastilhas e oleo | Custo: 110
+  Placa: MOT3O67 | Tipo: moto | Servicos: corrente, pastilhas e oleo de motor 300cc | Custo: 110
 === 2. os operadores ===
   fila com 3 veiculos (entraram com +=)
-  Placa: MOT9Z99 | Tipo: moto | Servicos: corrente, pastilhas e oleo | Custo: 95
+  Placa: MOT9Z99 | Tipo: moto | Servicos: corrente, pastilhas e oleo de motor 150cc | Custo: 95
   Placa: ELE8Y88 | Tipo: carro eletrico | Servicos: bateria de 40kWh, recarga em 109 min | Custo: 320
   Placa: CMB7X77 | Tipo: carro a combustao | Servicos: troca de 3L de oleo, filtro e velas | Custo: 270
-  atendido: Placa: MOT9Z99 | Tipo: moto | Servicos: corrente, pastilhas e oleo | Custo: 95
+  atendido: Placa: MOT9Z99 | Tipo: moto | Servicos: corrente, pastilhas e oleo de motor 150cc | Custo: 95
   restam 2 veiculos na fila
 === 3. os contadores ===
   carregador: bateria de 50kWh, pronta em 136 min

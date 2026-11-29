@@ -11,7 +11,7 @@
 
 #include <memory>
 #include <type_traits>
-#include <vector>
+#include <deque>
 
 // ---- R5: a base abstrata ----
 static_assert(std::is_abstract_v<Veiculo>,
@@ -61,7 +61,7 @@ static_assert(std::is_convertible_v<CarroEletrico*, Recarregavel*>,
               "(g) CarroEletrico deve converter para Recarregavel: a heranca tem de ser publica");
 
 // ---- R9: heranca privada, o par de sinais opostos ----
-static_assert(std::is_base_of_v<std::vector<std::unique_ptr<Veiculo>>, FilaDeServico>,
-              "(h) FilaDeServico deve derivar do vector: e feita com ele");
-static_assert(!std::is_convertible_v<FilaDeServico*, std::vector<std::unique_ptr<Veiculo>>*>,
-              "(h) FilaDeServico nao pode converter para o vector: nao e um vector, a heranca e privada");
+static_assert(std::is_base_of_v<std::deque<std::unique_ptr<Veiculo>>, FilaDeServico>,
+              "(h) FilaDeServico deve derivar do deque: e feita com ele");
+static_assert(!std::is_convertible_v<FilaDeServico*, std::deque<std::unique_ptr<Veiculo>>*>,
+              "(h) FilaDeServico nao pode converter para o deque: nao e um deque, a heranca e privada");
