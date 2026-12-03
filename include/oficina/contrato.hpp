@@ -4,6 +4,7 @@
 
 #include "oficina/carro_combustao.hpp"
 #include "oficina/carro_eletrico.hpp"
+#include "oficina/erros.hpp"
 #include "oficina/fila_de_servico.hpp"
 #include "oficina/moto.hpp"
 #include "oficina/recarregavel.hpp"
@@ -65,3 +66,13 @@ static_assert(std::is_base_of_v<std::deque<std::unique_ptr<Veiculo>>, FilaDeServ
               "(h) FilaDeServico deve derivar do deque: e feita com ele");
 static_assert(!std::is_convertible_v<FilaDeServico*, std::deque<std::unique_ptr<Veiculo>>*>,
               "(h) FilaDeServico nao pode converter para o deque: nao e um deque, a heranca e privada");
+
+// ---- E1: a hierarquia de excecoes ----
+static_assert(std::is_base_of_v<std::runtime_error, ErroOficina>,
+              "(i) ErroOficina deve derivar de std::runtime_error: ela ja guarda a mensagem e o what()");
+static_assert(std::is_base_of_v<ErroOficina, PlacaInvalida> &&
+                  std::is_base_of_v<ErroOficina, VeiculoIndisponivel>,
+              "(i) as duas folhas devem derivar da raiz do projeto");
+static_assert(std::is_nothrow_copy_constructible_v<PlacaInvalida> &&
+                  std::is_nothrow_copy_constructible_v<VeiculoIndisponivel>,
+              "(i) copiar uma excecao nao pode lancar: copia que lanca durante o desenrolar da pilha encerra o programa");

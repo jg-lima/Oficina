@@ -6,7 +6,8 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 add_library(oficina_lib
-    src/veiculo.cpp src/carro_combustao.cpp src/carro_eletrico.cpp src/moto.cpp)
+    src/veiculo.cpp src/carro_combustao.cpp src/carro_eletrico.cpp src/moto.cpp
+    src/placa.cpp src/erros.cpp)
 target_include_directories(oficina_lib PUBLIC include)
 target_compile_options(oficina_lib PRIVATE
     -Wall -Wextra -Wpedantic -Wshadow -Wold-style-cast -Wcast-align
