@@ -1,10 +1,12 @@
 #pragma once
 
 #include "oficina/recarregavel.hpp"
+#include "oficina/contador_de_instancias.hpp"
 #include "oficina/veiculo.hpp"
 #include <string>
 
-class CarroEletrico final : public Veiculo, public Recarregavel {
+class CarroEletrico final : public Veiculo, public Recarregavel,
+                      public contador_de_instancias<CarroEletrico> {
 public:
     CarroEletrico(std::string placa, int kwh);
     ~CarroEletrico() override;
@@ -16,11 +18,6 @@ public:
     int tempoRecargaMin() const override;
     int capacidadeKwh() const override;
 
-    static int vivos()   { return vivos_; }
-    static int criados() { return criados_; }
-
 private:
     int kwh_;
-    static inline int vivos_ = 0;
-    static inline int criados_ = 0;
 };

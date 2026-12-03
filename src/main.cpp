@@ -7,11 +7,11 @@
 namespace {
 
 int somaVivos() {
-    return CarroCombustao::vivos() + CarroEletrico::vivos() + Moto::vivos();
+    return CarroCombustao::vivos + CarroEletrico::vivos + Moto::vivos;
 }
 
 int somaCriados() {
-    return CarroCombustao::criados() + CarroEletrico::criados() + Moto::criados();
+    return CarroCombustao::criados + CarroEletrico::criados + Moto::criados;
 }
 
 // O carregador da oficina so aceita quem cumpre o contrato Recarregavel:

@@ -2,12 +2,9 @@
 #include <utility>
 
 CarroCombustao::CarroCombustao(std::string placa, int litrosOleo)
-    : Veiculo(std::move(placa)), litrosOleo_(litrosOleo) {
-    ++vivos_;
-    ++criados_;
-}
+    : Veiculo(std::move(placa)), litrosOleo_(litrosOleo) {}
 
-CarroCombustao::~CarroCombustao() { --vivos_; }
+CarroCombustao::~CarroCombustao() = default;
 
 std::string CarroCombustao::tipo() const { return "carro a combustao"; }
 

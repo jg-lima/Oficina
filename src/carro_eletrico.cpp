@@ -2,12 +2,9 @@
 #include <utility>
 
 CarroEletrico::CarroEletrico(std::string placa, int kwh)
-    : Veiculo(std::move(placa)), kwh_(kwh) {
-    ++vivos_;
-    ++criados_;
-}
+    : Veiculo(std::move(placa)), kwh_(kwh) {}
 
-CarroEletrico::~CarroEletrico() { --vivos_; }
+CarroEletrico::~CarroEletrico() = default;
 
 std::string CarroEletrico::tipo() const { return "carro eletrico"; }
 

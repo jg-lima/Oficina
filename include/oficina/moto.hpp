@@ -1,9 +1,11 @@
 #pragma once
 
+#include "oficina/contador_de_instancias.hpp"
 #include "oficina/veiculo.hpp"
 #include <string>
 
-class Moto final : public Veiculo {
+class Moto final : public Veiculo,
+                   public contador_de_instancias<Moto> {
 public:
     Moto(std::string placa, int cilindradas);
     ~Moto() override;
@@ -12,11 +14,6 @@ public:
     std::string servicos() const override;
     int custoRevisao() const override;
 
-    static int vivos()   { return vivos_; }
-    static int criados() { return criados_; }
-
 private:
     int cilindradas_;
-    static inline int vivos_ = 0;
-    static inline int criados_ = 0;
 };

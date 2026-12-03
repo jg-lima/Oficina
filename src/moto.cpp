@@ -3,12 +3,9 @@
 #include <utility>
 
 Moto::Moto(std::string placa, int cilindradas)
-    : Veiculo(std::move(placa)), cilindradas_(cilindradas) {
-    ++vivos_;
-    ++criados_;
-}
+    : Veiculo(std::move(placa)), cilindradas_(cilindradas) {}
 
-Moto::~Moto() { --vivos_; }
+Moto::~Moto() = default;
 
 std::string Moto::tipo() const {
     return "moto";
