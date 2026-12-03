@@ -68,5 +68,26 @@ int main() {
                   << " criados=" << somaCriados() << '\n';
     }
     std::cout << "  depois do escopo: destrutores rodaram vivos=" << somaVivos() << '\n';
+
+    // ---------- 4. os templates (T1, T3) ----------
+    {
+        std::cout << "=== 4. os templates ===\n";
+        // FilaDeServico e FilaDeOrcamento sao FilaDe<unique_ptr<Veiculo>> e
+        // FilaDe<string>: dois tipos distintos, sem parentesco nenhum
+        FilaDeServico revisao;
+        revisao += std::make_unique<CarroEletrico>("REV1A11", 75);
+        revisao += std::make_unique<Moto>("REV2B22", 600);
+        std::cout << "  fila de revisao (" << revisao.size() << " veiculos):\n";
+        revisao.listar(std::cout);
+
+        FilaDeOrcamento orcamento;
+        (orcamento += "ORC1C11") += "ORC2D22";
+        orcamento += "ORC3E33";
+        std::cout << "  fila de orcamento (" << orcamento.size() << " placas):\n";
+        orcamento.listar(std::cout);
+        std::cout << "  orcamento de " << orcamento.atenderProximo() << " feito, restam "
+                  << orcamento.size() << " placas\n";
+    }
+
     std::cout << "vivos=" << somaVivos() << '\n';
 }
