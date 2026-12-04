@@ -17,6 +17,28 @@ A escolha entre operador livre ou membro depende diretamente de quem está à es
 
 ## Unidade III
 
+### 5. Por que a sua classe virou um template?
+
+Porque a oficina passou a ter uma segunda fila, a das placas de clientes que ligaram pedindo orçamento e ainda não trouxeram o carro, e ela funciona exatamente como a fila de revisão: entra pelo fim, sai pela frente, ninguém fura fila nem sai do meio. Sem o template, a `FilaDeOrcamento` seria uma cópia da `FilaDeServico` trocando só `unique_ptr<Veiculo>` por `string`, com o mesmo `+=`, o mesmo `atenderProximo()` e as mesmas restrições de acesso escritas de novo; e uma terceira fila (de peças esperando chegar, por exemplo) seria a terceira cópia. Com `FilaDe<T>`, as regras da fila moram num lugar só. O mesmo vale para o contador de instâncias: ele estava escrito três vezes, uma em cada veículo, e um caminhão na oficina seria a quarta cópia; com o CRTP, cada veículo só declara `contador_de_instancias<ele_mesmo>` e ganha o seu.
+
+### 6. Qual a razão de domínio de cada restrição?
+
+`!std::is_pointer_v<T>`: a fila é dona do que guarda. Se alguém criasse uma `FilaDe<Veiculo*>`, o veículo atendido sairia da fila como um ponteiro cru sem dono declarado, e ninguém saberia se quem o recebeu deve apagá-lo; o resultado seria um veículo nunca destruído (o `vivos=0` falharia) ou destruído duas vezes.
+
+`std::is_default_constructible_v<T>`: quando não há ninguém esperando, `atenderProximo()` responde com o valor vazio do tipo, que é `nullptr` para a fila de revisão e uma placa vazia para a de orçamento. Um tipo sem valor vazio deixaria a fila sem ter o que responder ao mecânico que chama o próximo com a fila vazia.
+
+### 7. Por que cada operação de erro tem a forma que tem?
+
+`posicaoNaFila` devolve `std::optional` porque quem pergunta é o balcão atendendo um cliente que quer saber onde está o carro dele. Se o carro não está na fila, isso é uma resposta, não um erro: o balcão segue em frente sem o valor e avisa o cliente.
+
+`interpretar_placa` devolve `std::variant<std::string, MotivoPlaca>` porque quem digitou a placa precisa do motivo para escolher o que fazer: se ela veio vazia, pede de novo; se tem tamanho errado, provavelmente faltou um caractere; se veio com letra no lugar de dígito, provavelmente trocou `I` por `1`. Só "não serve" não bastaria.
+
+`exigir_placa` e `veiculoNaFila` lançam exceção porque a assinatura delas promete devolver uma placa válida ou o veículo para alguém trabalhar nele. Se não podem cumprir, não há o que retornar nem caminho a escolher ali: a falha sobe até quem pode tratá-la. Por isso a mesma placa ruim produz um motivo numa função e uma exceção na outra, e a mesma placa ausente produz `nullopt` numa e exceção na outra. A forma do erro segue a promessa da assinatura.
+
+### 8. Por que a base do CRTP não é virtual, e por que o construtor é protegido?
+
+Porque `contador_de_instancias` não é uma interface nem uma base polimórfica: ninguém guarda um `contador_de_instancias<Moto>*` nem destrói um veículo por ele. O veículo é destruído pelo ponteiro de `Veiculo`, que já tem destrutor virtual. Além disso, cada veículo tem uma base diferente (`contador_de_instancias<Moto>` e `contador_de_instancias<CarroEletrico>` não têm parentesco), então nem existe um ponteiro comum pelo qual chamar algo virtual. Um destrutor virtual aqui só faria cada veículo pagar um ponteiro de tabela virtual a mais e chamadas indiretas, sem nenhum uso. O construtor e o destrutor são protegidos para que o contador só exista como parte de um veículo: ninguém cria um contador solto, que contaria um veículo que não existe, e ninguém consegue apagar um veículo por um ponteiro do contador, que é justamente o caso em que um destrutor não virtual seria perigoso.
+
 ### O que o compilador disse
 
 As três quebras foram feitas de propósito, uma de cada vez: alterei o código, rodei `make`, copiei a resposta do terminal e desfiz a alteração antes da próxima. O que está no repositório é o código certo. Aqui fica o registro do que aconteceu quando ele foi quebrado. Dos blocos abaixo tirei só as linhas de contexto ("In file included from…" e o código sublinhado); as linhas que ficaram estão como o terminal mostrou.
@@ -91,3 +113,9 @@ O que as IAs erraram:
 Gemini: sugeriu colocar override em ordemDeServico(). Isso está errado, porque essa função é a moldura do R11: ela não é virtual de propósito e nenhuma derivada deve reescrevê-la. Com override, o código nem compilaria, já que não existe função virtual para sobrescrever.
 
 Claude: sugeriu provar que a base não é copiável só com !std::is_copy_constructible_v<Veiculo>. Essa afirmação passa sempre, porque uma classe abstrata nunca pode ser construída, com ou sem = delete. Descobri isso apagando o construtor e vendo que a afirmação continuava passando. A correção foi afirmar também que nenhuma das classes concretas é copiável: se a base deixasse copiar, elas herdariam a cópia.
+
+Unidade III:
+
+Claude (Anthropic): resumiu o enunciado e montou o passo a passo, escreveu o código dos passos (o contador por CRTP, o template `FilaDe`, as exceções, a validação da placa, a busca na fila e as seções 4 e 5 do `main`), rodou as três quebras e capturou as mensagens do compilador, e redigiu um rascunho das respostas 5 a 8, que eu revisei.
+
+Claude errou: ao transformar a fila em template, escreveu `using Base::const_iterator;`, como estava na fila antiga. O compilador recusou (`'const_iterator' does not name a type`), porque dentro de um template o nome depende de T e precisa de `typename`. A correção foi `using const_iterator = typename Base::const_iterator;`.
