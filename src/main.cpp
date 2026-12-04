@@ -2,6 +2,9 @@
 
 #include <iostream>
 #include <memory>
+#include <optional>
+#include <string>
+#include <variant>
 #include <vector>
 
 namespace {
@@ -20,6 +23,15 @@ void ligarNoCarregador(const Recarregavel& r) {
     std::cout << "  carregador: bateria de " << r.capacidadeKwh() << "kWh, pronta em "
               << r.tempoRecargaMin() << " min\n";
 }
+
+// junta varias lambdas num so objeto, uma por alternativa do variant:
+// se faltar uma, o std::visit nao compila
+template <typename... Fs>
+struct sobrecarga : Fs... {
+    using Fs::operator()...;
+};
+template <typename... Fs>
+sobrecarga(Fs...) -> sobrecarga<Fs...>;
 
 }  // namespace
 
@@ -77,6 +89,7 @@ int main() {
         FilaDeServico revisao;
         revisao += std::make_unique<CarroEletrico>("REV1A11", 75);
         revisao += std::make_unique<Moto>("REV2B22", 600);
+        revisao += std::make_unique<Moto>("REV3C33", 160);
         std::cout << "  fila de revisao (" << revisao.size() << " veiculos):\n";
         revisao.listar(std::cout);
 
@@ -87,6 +100,71 @@ int main() {
         orcamento.listar(std::cout);
         std::cout << "  orcamento de " << orcamento.atenderProximo() << " feito, restam "
                   << orcamento.size() << " placas\n";
+
+        // CRTP: cada tipo tem o seu contador. Agora ha 0 carros a combustao,
+        // 1 eletrico e 2 motos vivos, e os numeros saem diferentes
+        std::cout << "  contadores (CRTP, um por tipo):\n"
+                  << "    CarroCombustao vivos=" << CarroCombustao::vivos
+                  << " criados=" << CarroCombustao::criados << '\n'
+                  << "    CarroEletrico  vivos=" << CarroEletrico::vivos
+                  << " criados=" << CarroEletrico::criados << '\n'
+                  << "    Moto           vivos=" << Moto::vivos
+                  << " criados=" << Moto::criados << '\n';
+    }
+
+    // ---------- 5. os erros (E2, E3, E4) ----------
+    {
+        std::cout << "=== 5. os erros ===\n";
+
+        // E3: variant -- quem chama recebe a placa ou o motivo e escolhe o caminho
+        std::cout << "  interpretar_placa (variant):\n";
+        for (const char* texto : {"BRA2E19", "", "BRA2E1", "bra2e19", "BRA2EI9"}) {
+            std::cout << "    \"" << texto << "\" -> ";
+            std::visit(sobrecarga{
+                           [](const std::string& placa) {
+                               std::cout << "aceita: " << placa << '\n';
+                           },
+                           [](MotivoPlaca motivo) {
+                               std::cout << "recusada: " << descrever(motivo) << '\n';
+                           },
+                       },
+                       interpretar_placa(texto));
+        }
+
+        // E2: optional -- procurar e nao achar e resposta, nao erro
+        FilaDeServico fila;
+        fila += std::make_unique<CarroCombustao>("FIL1A11", 4);
+        std::cout << "  posicaoNaFila (optional):\n";
+        for (const char* placa : {"FIL1A11", "SUM9Z99"}) {
+            const std::optional<std::size_t> posicao = posicaoNaFila(fila, placa);
+            std::cout << "    " << placa << " -> ";
+            if (posicao) {
+                std::cout << "posicao " << *posicao << " na fila\n";
+            } else {
+                std::cout << "nullopt (nao esta na fila)\n";
+            }
+        }
+        try {
+            std::cout << "    veiculoNaFila(\"SUM9Z99\") -> ";
+            std::cout << veiculoNaFila(fila, "SUM9Z99") << '\n';
+        } catch (const VeiculoIndisponivel& e) {
+            std::cout << "lancou VeiculoIndisponivel: " << e.what() << " [placa=" << e.placa()
+                      << "]\n";
+        }
+
+        // E4: o par de promessas, com a MESMA entrada ruim
+        const std::string ruim = "BRA2EI9";
+        std::cout << "  o par de promessas, mesma entrada \"" << ruim << "\":\n";
+        const auto resposta = interpretar_placa(ruim);
+        if (const MotivoPlaca* motivo = std::get_if<MotivoPlaca>(&resposta)) {
+            std::cout << "    interpretar_placa responde: " << descrever(*motivo) << '\n';
+        }
+        try {
+            const std::string placa = exigir_placa(ruim);
+            std::cout << "    exigir_placa devolveu " << placa << '\n';
+        } catch (const PlacaInvalida& e) {
+            std::cout << "    exigir_placa lanca PlacaInvalida: " << e.what() << '\n';
+        }
     }
 
     std::cout << "vivos=" << somaVivos() << '\n';
