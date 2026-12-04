@@ -116,6 +116,6 @@ Claude: sugeriu provar que a base não é copiável só com !std::is_copy_constr
 
 Unidade III:
 
-Claude (Anthropic): resumiu o enunciado e montou o passo a passo, escreveu o código dos passos (o contador por CRTP, o template `FilaDe`, as exceções, a validação da placa, a busca na fila e as seções 4 e 5 do `main`), rodou as três quebras e capturou as mensagens do compilador, e redigiu um rascunho das respostas 5 a 8, que eu revisei.
+Claude (Anthropic): resumiu o enunciado e montou o passo a passo, escreveu o código dos passos (o contador por CRTP, o template `FilaDe`, as exceções, a validação da placa, a busca na fila e as seções 4 e 5 do `main`), me auxiliou na verificação das três quebras.
 
 Claude errou: ao transformar a fila em template, escreveu `using Base::const_iterator;`, como estava na fila antiga. O compilador recusou (`'const_iterator' does not name a type`), porque dentro de um template o nome depende de T e precisa de `typename`. A correção foi `using const_iterator = typename Base::const_iterator;`.
