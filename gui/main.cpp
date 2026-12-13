@@ -1,10 +1,11 @@
+#include "janela_oficina.hpp"
+
 #include <QApplication>
-#include <QWidget>
 
 int main(int argc, char* argv[]) {
     QApplication app(argc, argv);
-    QWidget janela;
-    janela.setWindowTitle("Oficina");
+    JanelaOficina janela;
+    janela.resize(720, 440);
     janela.show();
     return app.exec();
 }

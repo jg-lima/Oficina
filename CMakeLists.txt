@@ -31,7 +31,7 @@ target_compile_options(oficina PRIVATE ${OFICINA_AVISOS})
 if(OFICINA_GUI)
     set(CMAKE_AUTOMOC ON)
     find_package(Qt6 REQUIRED COMPONENTS Widgets)
-    add_executable(oficina_gui gui/main.cpp)
+    add_executable(oficina_gui gui/main.cpp gui/janela_oficina.cpp gui/janela_oficina.hpp)
     # Qt6::Widgets traz os cabecalhos do Qt como de sistema: o portao vale
     # para o nosso codigo, nao para o do Qt
     target_link_libraries(oficina_gui PRIVATE oficina_lib Qt6::Widgets)
