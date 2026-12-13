@@ -94,6 +94,72 @@ cc1plus: all warnings being treated as errors
 
 O nome entre colchetes, `-Werror=switch`, é o aviso `-Wswitch` (que vem no `-Wall`) promovido a erro. Esse aviso é o argumento inteiro para o motivo ser um `enum class` e não uma `std::string`. Com string, o motivo novo passaria sem aviso nenhum, e a placa antiga seria recusada com a descrição "?", sem ninguém perceber. Com o enum, o projeto não compila enquanto alguém não decidir o que dizer sobre o motivo novo.
 
+## Unidade III — o segundo front-end
+
+### O que o compilador disse (Qt)
+
+Fiz as três quebras do mesmo jeito das anteriores: uma de cada vez, alterando o código, rodando `make limpa && make`, copiando a resposta do terminal e desfazendo a alteração antes da próxima, até o projeto voltar a construir. Nada disso foi para o repositório. Dos blocos abaixo tirei só as linhas de contexto ("In file included from…" e o código sublinhado).
+
+#### Quebra 1: sem AUTOMOC
+
+Comentei `set(CMAKE_AUTOMOC ON)` no `CMakeLists.txt`. Todos os arquivos compilaram, inclusive `gui/main.cpp` e `gui/janela_oficina.cpp`; o erro só apareceu depois de `[100%] Linking CXX executable oficina_gui`, ou seja, na **ligação**, e não na compilação:
+
+```
+/usr/bin/ld: CMakeFiles/oficina_gui.dir/gui/main.cpp.o: in function `JanelaOficina::~JanelaOficina()':
+main.cpp:(.text._ZN13JanelaOficinaD2Ev[_ZN13JanelaOficinaD5Ev]+0x13): undefined reference to `vtable for JanelaOficina'
+/usr/bin/ld: CMakeFiles/oficina_gui.dir/gui/janela_oficina.cpp.o: in function `JanelaOficina::JanelaOficina(QWidget*)':
+janela_oficina.cpp:(.text+0x143): undefined reference to `vtable for JanelaOficina'
+/usr/bin/ld: CMakeFiles/oficina_gui.dir/gui/janela_oficina.cpp.o:janela_oficina.cpp:(.text+0x171): more undefined references to `vtable for JanelaOficina' follow
+collect2: error: ld returned 1 exit status
+```
+
+O `Q_OBJECT` só *declara* as funções virtuais do meta-objeto (`metaObject`, `qt_metacast`, `qt_metacall`); quem as *define* é o arquivo `moc_janela_oficina.cpp`, que o moc gera. Sem AUTOMOC, o moc não roda, esse arquivo não existe, e o compilador não tem onde emitir a tabela virtual da `JanelaOficina`. Cada arquivo compila sozinho porque só precisa das declarações; quem descobre a falta é o ligador, ao juntar tudo.
+
+#### Quebra 2: bases invertidas
+
+Troquei a ordem para `class JanelaOficina : public Painel, public QWidget`. Agora o moc rodou, mas o código que ele gerou não compilou:
+
+```
+/home/jgabriel/Downloads/POO/Oficina/build/oficina_gui_autogen/DMHXEJ42XS/moc_janela_oficina.cpp:85:42: error: ‘staticMetaObject’ is not a member of ‘Painel’
+/home/jgabriel/Downloads/POO/Oficina/build/oficina_gui_autogen/DMHXEJ42XS/moc_janela_oficina.cpp:112:20: error: ‘qt_metacast’ is not a member of ‘Painel’
+/home/jgabriel/Downloads/POO/Oficina/build/oficina_gui_autogen/DMHXEJ42XS/moc_janela_oficina.cpp:117:19: error: ‘qt_metacall’ is not a member of ‘Painel’
+```
+
+O erro não aponta para nenhum arquivo meu, e sim para o `moc_janela_oficina.cpp` gerado. O moc presume que a **primeira** base é a que vem de `QObject` e escreve, por exemplo, `QMetaObject::SuperData::link<Painel::staticMetaObject>()` para ligar o meta-objeto da janela ao da "superclasse". Só que o `Painel` é o contrato do núcleo e não sabe nada de Qt, então não tem `staticMetaObject`, `qt_metacast` nem `qt_metacall`. Por isso o `QWidget` vem primeiro.
+
+#### Quebra 3: duas bases do Qt
+
+Criei temporariamente, no fim de `gui/janela_oficina.hpp`, uma `class RotuloJanela : public QWidget, public QLabel { Q_OBJECT };`. Saíram mensagens de duas origens diferentes. Primeiro, do **moc**, o gerador de código, ainda na etapa `Automatic MOC for target oficina_gui`:
+
+```
+AutoMoc: /home/jgabriel/Downloads/POO/Oficina/gui/janela_oficina.hpp:60:1: warning: Class RotuloJanela inherits from two QObject subclasses QWidget and QLabel. This is not supported!
+```
+
+Depois, do **compilador**, ao compilar o `moc_janela_oficina.cpp`:
+
+```
+/home/jgabriel/Downloads/POO/Oficina/build/oficina_gui_autogen/DMHXEJ42XS/../../../gui/janela_oficina.hpp:58:7: error: direct base ‘QWidget’ inaccessible in ‘RotuloJanela’ due to ambiguity [-Werror=inaccessible-base]
+/home/jgabriel/Downloads/POO/Oficina/build/oficina_gui_autogen/DMHXEJ42XS/moc_janela_oficina.cpp:189:21: error: ‘QObject’ is an ambiguous base of ‘RotuloJanela’
+```
+
+Duas coisas me chamaram a atenção. O moc só *avisa* (`warning`): ele gera o código mesmo assim, e quem impede o build é o compilador. E o primeiro erro do compilador nem é o do `QObject`: como o `QLabel` já herda de `QWidget`, a `RotuloJanela` teria dois `QWidget` dentro dela, e o `QWidget` direto ficaria inalcançável (o `-Werror` transformou esse aviso em erro). Logo depois vem o `QObject` ambíguo, no `metaObject()` gerado pelo moc: com dois `QObject` no mesmo objeto, `QObject::d_ptr` não diz de qual dos dois se trata.
+
+### 9. O que mudou de lugar quando o segundo front-end chegou?
+
+Saiu do `main` a sequência "interpretar a placa → escolher o tipo de veículo → criar → pôr na fila → mostrar a fila", que estava escrita à mão em cada seção do terminal. Ela nunca foi coisa de terminal: é o que o balcão da oficina faz quando um carro chega, e a janela precisaria repetir tudo igual. Essa sequência virou o `Balcao` (`receber`, `atenderProximo`, `procurar`) e a função `criarVeiculo`, no núcleo, em `include/oficina/balcao.hpp`; o `main` foi para `terminal/main.cpp`. O "mostrar o estado" virou o contrato `Painel`, com `mostrarFila` e `mostrarRecusa`: o balcão avisa o painel sem saber quem está do outro lado, e o `PainelTerminal` imprime enquanto a `JanelaOficina` preenche a lista e o status. O `descrever(MotivoPlaca)` não precisou mudar: ele já estava no núcleo desde a v2.0, em `src/placa.cpp`, e por isso a janela mostra o motivo da recusa com o mesmo texto que o terminal, sem nenhum `switch` sobre o motivo do lado do Qt.
+
+### 10. Como o projeto constrói com e sem a interface gráfica?
+
+Pela opção `OFICINA_GUI` do `CMakeLists.txt`, ligada por padrão. `make` constrói tudo: a `oficina_lib`, o `oficina` (terminal) e o `oficina_gui`. `make GUI=OFF` constrói só a biblioteca e o terminal; por dentro, o `Makefile` repassa `-DOFICINA_GUI=$(GUI)`, então é o mesmo que `cmake -S . -B build -DOFICINA_GUI=OFF`. Com `OFF`, o `find_package(Qt6 REQUIRED COMPONENTS Widgets)` nem chega a ser executado, porque ele, o `set(CMAKE_AUTOMOC ON)` e o alvo `oficina_gui` estão todos dentro do `if(OFICINA_GUI)`. Por isso o núcleo e o terminal constroem numa máquina sem Qt instalado, e `make GUI=OFF 2>&1 | grep -i qt` não mostra nada.
+
+### 11. Por que o Qt cria com `new` sem `delete`, e quem é dono de quê na Oficina?
+
+Porque no Qt cada widget é criado com um pai, e a árvore de objetos é a disciplina de posse: quando o pai é destruído, ele destrói os filhos. O `new` sem `delete` não é vazamento, é posse declarada pelo pai, do mesmo jeito que na `FilaDe` a posse é declarada pelo `unique_ptr`. São duas disciplinas diferentes, e cada uma vale do seu lado. Na Oficina, a `JanelaOficina` é dona dos widgets (campo da placa, caixa do tipo, botões, lista e status) pela árvore do Qt. O `Balcao` é membro da janela, por valor, então morre com ela; ele é dono da `FilaDeServico`, que é dona de cada `Veiculo` por `unique_ptr`. A fronteira entre as duas disciplinas é o `mostrarFila`: ele percorre a fila só lendo, pede a `ordemDeServico()` de cada veículo e escreve uma linha de texto no `QListWidget`. Nenhuma posse atravessa: a lista guarda texto, não veículos, e nenhum `Veiculo` passa para o lado do Qt.
+
+### 12. Por que o Qt proíbe duas bases `QObject`?
+
+Porque um `QObject` tem identidade: nome, pai, lista de filhos, conexões de sinais e slots, o meta-objeto. Duas bases `QObject` seriam duas identidades no mesmo objeto, com dois pais possíveis e duas listas de filhos, e perguntas como "quem é o pai deste widget?" ou "a qual conexão este sinal pertence?" deixariam de ter uma resposta só. A quebra 3 mostra isso: o código gerado pelo moc escreve `QObject::d_ptr` e o compilador não sabe de qual dos dois `QObject` se trata. A herança virtual juntaria as duas bases à força, mas o Qt prefere proibir, porque o caso não faz sentido no domínio dele: um objeto não pode ser dois widgets ao mesmo tempo. A herança múltipla que funciona é a da `JanelaOficina`: uma base do Qt, que dá a identidade, e um contrato sem estado, o `Painel`, que só promete comportamento, como o `Recarregavel` do `CarroEletrico`.
+
 ## Uso de assistentes de IA
 
 Usei três inteligências artificiais:
@@ -119,3 +185,9 @@ Unidade III:
 Claude (Anthropic): resumiu o enunciado e montou o passo a passo, escreveu o código dos passos (o contador por CRTP, o template `FilaDe`, as exceções, a validação da placa, a busca na fila e as seções 4 e 5 do `main`), me auxiliou na verificação das três quebras.
 
 Claude errou: ao transformar a fila em template, escreveu `using Base::const_iterator;`, como estava na fila antiga. O compilador recusou (`'const_iterator' does not name a type`), porque dentro de um template o nome depende de T e precisa de `typename`. A correção foi `using const_iterator = typename Base::const_iterator;`.
+
+Unidade III, segundo front-end:
+
+Claude (Anthropic): me ajudou a instalar o Qt 6, montou o passo a passo a partir do enunciado, escreveu a janela ligada ao `Balcao`, fez comigo as três quebras do Qt, também verificou o portão: `-Werror` passando nos três alvos e o núcleo sem nenhum `Q`.
+
+Claude errou: no roteiro, ele previu que a quebra 3 daria um erro do moc e o erro de `QObject` ambíguo. Na prática, o moc só deu um `warning` e gerou o código mesmo assim, e o primeiro erro do compilador foi outro (`direct base 'QWidget' inaccessible ... [-Werror=inaccessible-base]`), que ele não tinha previsto. Registrei o que o terminal mostrou, não o que o roteiro dizia.
