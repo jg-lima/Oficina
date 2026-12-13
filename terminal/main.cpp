@@ -1,4 +1,5 @@
 #include "oficina/contrato.hpp"  // R14: se uma afirmacao falhar, nao compila
+#include "painel_terminal.hpp"
 
 #include <iostream>
 #include <memory>
@@ -166,6 +167,31 @@ int main() {
             std::cout << "    exigir_placa lanca PlacaInvalida: " << e.what() << '\n';
         }
     }
+
+    // ---------- 6. o balcao (o mesmo nucleo que a janela usa) ----------
+    {
+        std::cout << "=== 6. o balcao ===\n";
+        PainelTerminal painel;  // o balcao so conhece o contrato Painel
+        Balcao balcao(painel);
+        balcao.receber("BAL1A11", TipoVeiculo::Eletrico);
+        balcao.receber("bal2b22", TipoVeiculo::Moto);  // recusada: o painel mostra o motivo
+        balcao.receber("BAL3C33", TipoVeiculo::Combustao);
+
+        const std::unique_ptr<Veiculo> atendido = balcao.atenderProximo();
+        if (atendido) {
+            std::cout << "  atendido: " << *atendido << '\n';
+        }
+
+        std::cout << "  procurar(\"BAL3C33\") -> " << balcao.procurar("BAL3C33") << '\n';
+        for (const char* texto : {"SUM9Z99", "BAL3C3"}) {
+            try {
+                std::cout << "  procurar(\"" << texto << "\") -> ";
+                std::cout << balcao.procurar(texto) << '\n';
+            } catch (const ErroOficina& e) {
+                std::cout << "lancou: " << e.what() << '\n';
+            }
+        }
+    }  // o balcao destroi a fila, que destroi os veiculos que sobraram
 
     std::cout << "vivos=" << somaVivos() << '\n';
 }

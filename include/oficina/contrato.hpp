@@ -2,11 +2,13 @@
 // Contrato do projeto: so static_assert. Se alguma afirmacao falhar,
 // o projeto nao compila.
 
+#include "oficina/balcao.hpp"
 #include "oficina/carro_combustao.hpp"
 #include "oficina/carro_eletrico.hpp"
 #include "oficina/erros.hpp"
 #include "oficina/fila_de_servico.hpp"
 #include "oficina/moto.hpp"
+#include "oficina/painel.hpp"
 #include "oficina/recarregavel.hpp"
 #include "oficina/veiculo.hpp"
 
@@ -76,3 +78,13 @@ static_assert(std::is_base_of_v<ErroOficina, PlacaInvalida> &&
 static_assert(std::is_nothrow_copy_constructible_v<PlacaInvalida> &&
                   std::is_nothrow_copy_constructible_v<VeiculoIndisponivel>,
               "(i) copiar uma excecao nao pode lancar: copia que lanca durante o desenrolar da pilha encerra o programa");
+
+// ---- Unidade III, segundo front-end: o contrato do painel ----
+static_assert(std::is_abstract_v<Painel>,
+              "(j) Painel deve ser abstrata: e o contrato entre o balcao e quem o apresenta");
+static_assert(sizeof(Painel) == sizeof(void*),
+              "(j) Painel nao pode ter dado algum: so o ponteiro da tabela virtual");
+static_assert(std::has_virtual_destructor_v<Painel>,
+              "(j) Painel deve ter destrutor virtual");
+static_assert(!std::is_copy_constructible_v<Balcao>,
+              "(j) Balcao nao se copia: ele e o dono da fila de servico");
